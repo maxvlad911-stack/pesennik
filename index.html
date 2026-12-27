@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>Под гитару</title>
 <meta name="theme-color" content="#ffffff">
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
@@ -66,7 +66,8 @@ h1{font-weight:800;font-size:36px;line-height:1.05;letter-spacing:-.02em;margin:
 #shapes::-webkit-scrollbar{display:none}
 figure{margin:0;flex:none;width:70px;text-align:center}
 figcaption{font:700 16px/1 "Roboto Mono",ui-monospace,monospace;color:var(--ch);margin-bottom:5px}
-figure.x figcaption::after{content:"баррэ";display:block;font:500 10px Onest,sans-serif;color:var(--mute);margin-top:3px}
+figcaption::after{content:"\00a0";display:block;font:500 10px/1.2 Onest,sans-serif;color:var(--mute);margin-top:3px}
+figure.x figcaption::after{content:"баррэ"}
 #shapes svg{width:100%;height:auto;display:block}
 #shapes line{stroke:var(--ink);stroke-width:1.1;opacity:.35}
 #shapes .nut{fill:var(--ink)}
@@ -79,6 +80,7 @@ figure.x figcaption::after{content:"баррэ";display:block;font:500 10px Ones
 .sheet p.n{padding-top:.3em}
 .sheet p.lab{padding-top:.5em;color:var(--mute)}
 .sheet p.cl{padding-top:.4em}
+.sheet p.ch{padding-top:.5em;line-height:2.5}
 .sheet b{color:var(--ch);font-weight:700;letter-spacing:0}
 .sheet i.c{position:relative;font-style:normal}
 .sheet i.c::before{content:attr(data-c);position:absolute;left:0;bottom:100%;font-weight:700;color:var(--ch);white-space:pre;line-height:1.2;letter-spacing:0}
@@ -98,7 +100,7 @@ figure.x figcaption::after{content:"баррэ";display:block;font:500 10px Ones
 .form{display:grid;gap:12px;margin:18px 0}
 .form label{display:grid;gap:6px;font-size:13px;color:var(--mute)}
 .form input,.form textarea,#bundle{width:100%;border:0;border-radius:14px;background:var(--field);padding:12px 14px;font-size:16px;color:var(--ink)}
-.form textarea,#bundle{font-family:"Roboto Mono",ui-monospace,monospace;font-size:14px;line-height:1.45;resize:vertical}
+.form textarea,#bundle{font-family:"Roboto Mono",ui-monospace,monospace;font-size:16px;line-height:1.45;resize:vertical}
 #bundle{min-height:140px;margin:14px 0 12px}
 .steps{padding-left:1.2em;margin:14px 0}
 .steps li{margin-bottom:8px}
@@ -505,7 +507,7 @@ figure.x figcaption::after{content:"баррэ";display:block;font:500 10px Ones
       if (!open) { html += '<section>'; open = true; }
       if (it.k === 'label') html += `<p class="lab">${esc(it.text)}${it.chords.length ? ' ' + it.chords.map(x => `<b class="${cls(x.c)}">${esc(nm(x.c))}</b>`).join(' ') : ''}</p>`;
       else if (it.k === 'chords') html += `<p class="cl">${row(it.chords)}</p>`;
-      else if (it.chords.length) html += `<p>${lyric(it.text, it.chords)}</p>`;
+      else if (it.chords.length) html += `<p class="ch">${lyric(it.text, it.chords)}</p>`;
       else html += `<p class="n">${esc(it.text)}</p>`;
     }
     if (open) html += '</section>';
@@ -801,7 +803,7 @@ figure.x figcaption::after{content:"баррэ";display:block;font:500 10px Ones
     } catch (e) {}
   }
   // Telegram запоминает страницу: если на сайте версия новее, перезагружаемся в неё
-  const APP_V = '3';
+  const APP_V = '4';
   fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.text() : '').then(v => {
     v = String(v || '').trim();
     if (!/^[0-9a-z.-]{1,20}$/i.test(v) || v === APP_V || importing) return;
