@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Под гитару</title>
+<meta name="theme-color" content="#ffffff">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;800&family=Roboto+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#fff;--ink:#111114;--mute:#8b8b94;--line:#ededf1;--field:#f4f4f7;--ch:#e5483b;--fs:16px;
+  --top:calc(var(--tg-safe-area-inset-top,0px) + var(--tg-content-safe-area-inset-top,0px));
+  --bot:max(env(safe-area-inset-bottom,0px),var(--tg-safe-area-inset-bottom,0px))}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{background:var(--bg)}
+body{margin:0;color:var(--ink);font:16px/1.5 Onest,system-ui,-apple-system,sans-serif;overflow-x:clip}
+button,input,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--ch);outline-offset:2px}
+[hidden]{display:none!important}
+.scr{padding:calc(var(--top) + 18px) 18px calc(var(--bot) + 110px);max-width:760px;margin:0 auto}
+h1{font-weight:800;font-size:36px;line-height:1.05;letter-spacing:-.02em;margin:6px 0 4px}
+.sub{color:var(--mute);margin:0;font-size:15px}
+.mute{color:var(--mute)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:0 20px;border-radius:23px;border:0;background:var(--ink);color:#fff;font-weight:600;font-size:15px;cursor:pointer}
+.btn.lite{background:var(--field);color:var(--ink)}
+.btn:active{transform:scale(.98)}
+.btn:disabled{opacity:.5}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+
+/* список */
+.search{position:sticky;top:0;z-index:3;background:var(--bg);padding:12px 0 10px;margin-top:8px}
+#q{width:100%;height:46px;border:0;border-radius:14px;background:var(--field);padding:0 16px;font-size:16px}
+#list{margin-top:4px}
+#list button{display:block;width:100%;text-align:left;border:0;background:none;padding:12px 0;border-bottom:1px solid var(--line);cursor:pointer}
+#list button span{display:block;font-size:13px;color:var(--mute);line-height:1.3}
+#list button b{display:block;font-weight:500;font-size:17px;line-height:1.3}
+.letter{font-size:13px;font-weight:600;color:var(--ch);margin:18px 0 0}
+.empty{margin:36px 0;padding:24px;border-radius:20px;background:var(--field)}
+.empty h2{margin:0 0 8px;font-size:22px}
+.empty ol{padding-left:1.2em;margin:10px 0 18px}
+.fab{position:fixed;right:18px;bottom:calc(var(--bot) + 18px);z-index:4;width:56px;height:56px;border-radius:28px;border:0;background:var(--ink);color:#fff;font-size:28px;line-height:1;box-shadow:0 8px 24px rgba(0,0,0,.18);cursor:pointer}
+
+/* песня */
+.artist{margin:6px 0 0;color:var(--mute);font-size:16px}
+#s-title{font-weight:800;font-size:32px;line-height:1.08;letter-spacing:-.02em;margin:2px 0 0}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:var(--field);border-radius:14px;padding:4px;margin:20px 0 0}
+.seg button{border:0;background:none;min-height:40px;border-radius:10px;font-weight:600;font-size:14px;color:var(--mute);cursor:pointer}
+.seg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.1)}
+.info{display:flex;align-items:center;gap:14px;margin:18px 0 0}
+.info .n{font-weight:800;font-size:44px;line-height:1;color:var(--ch);min-width:1.1em;text-align:center}
+.info p{margin:0;line-height:1.3}
+.info strong{display:block;font-size:18px}
+.info span{color:var(--mute);font-size:14px}
+.tune{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:14px}
+.tune button{min-width:44px;height:40px;border-radius:20px;border:1px solid var(--line);background:#fff;font-weight:600;cursor:pointer;padding:0 14px}
+#k-val{min-width:70px;text-align:center;font:700 14px "Roboto Mono",ui-monospace,monospace}
+.tg{display:inline-flex;align-items:center;gap:8px;min-height:40px;font-size:14px;margin-left:auto}
+.tg input{width:18px;height:18px;accent-color:var(--ink)}
+#shapes{display:flex;gap:14px;overflow-x:auto;padding:18px 2px 6px;margin:0 -18px;padding-left:18px;scrollbar-width:none}
+#shapes::-webkit-scrollbar{display:none}
+figure{margin:0;flex:none;width:70px;text-align:center}
+figcaption{font:700 16px/1 "Roboto Mono",ui-monospace,monospace;color:var(--ch);margin-bottom:5px}
+figure.x figcaption::after{content:"баррэ";display:block;font:500 10px Onest,sans-serif;color:var(--mute);margin-top:3px}
+#shapes svg{width:100%;height:auto;display:block}
+#shapes line{stroke:var(--ink);stroke-width:1.1;opacity:.35}
+#shapes .nut{fill:var(--ink)}
+#shapes .dot{fill:var(--ch)}
+#shapes .op{fill:none;stroke:var(--ink);stroke-width:1.3}
+#shapes .mk,#shapes .fr{fill:var(--ink);font:11px/1 system-ui,sans-serif;text-anchor:middle;opacity:.75}
+.sheet{font-family:"Roboto Mono",ui-monospace,monospace;font-size:var(--fs);letter-spacing:.01em;margin-top:14px}
+.sheet section+section{margin-top:1.5em}
+.sheet p{margin:0;padding-top:1.35em;line-height:1.45;white-space:pre-wrap}
+.sheet p.n{padding-top:.3em}
+.sheet p.lab{padding-top:.5em;color:var(--mute)}
+.sheet p.cl{padding-top:.4em}
+.sheet b{color:var(--ch);font-weight:700;letter-spacing:0}
+.sheet i.c{position:relative;font-style:normal}
+.sheet i.c::before{content:attr(data-c);position:absolute;left:0;bottom:100%;font-weight:700;color:var(--ch);white-space:pre;line-height:1.2;letter-spacing:0}
+.sheet i.u::before,.sheet b.u{text-decoration:underline dotted;text-underline-offset:3px}
+.sfoot{display:flex;flex-wrap:wrap;gap:8px;margin-top:40px;padding-top:18px;border-top:1px solid var(--line)}
+.sfoot a{color:var(--mute);margin-right:auto;align-self:center;font-size:15px}
+.bar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--bot) + 14px);z-index:4;display:flex;align-items:center;gap:2px;background:#fff;border:1px solid var(--line);border-radius:28px;padding:5px;box-shadow:0 10px 30px rgba(0,0,0,.12)}
+.bar button{min-width:44px;height:44px;border-radius:22px;border:0;background:none;font-weight:600;font-size:16px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0 10px}
+#play{background:var(--ink);color:#fff;padding:0 16px}
+#play svg{width:13px;height:13px;fill:currentColor}
+#play .i-pause,#play.on .i-play{display:none}
+#play.on .i-pause{display:block}
+.val{min-width:20px;text-align:center;font:700 14px "Roboto Mono",ui-monospace,monospace}
+.sep{width:1px;height:24px;background:var(--line);margin:0 2px}
+
+/* формы */
+.form{display:grid;gap:12px;margin:18px 0}
+.form label{display:grid;gap:6px;font-size:13px;color:var(--mute)}
+.form input,.form textarea,#bundle{width:100%;border:0;border-radius:14px;background:var(--field);padding:12px 14px;font-size:16px;color:var(--ink)}
+.form textarea,#bundle{font-family:"Roboto Mono",ui-monospace,monospace;font-size:14px;line-height:1.45;resize:vertical}
+#bundle{min-height:140px;margin:14px 0 12px}
+.steps{padding-left:1.2em;margin:14px 0}
+.steps li{margin-bottom:8px}
+#toast{position:fixed;left:50%;transform:translateX(-50%);top:calc(var(--top) + 14px);z-index:9;background:var(--ink);color:#fff;padding:10px 16px;border-radius:14px;font-size:14px;max-width:calc(100vw - 36px)}
+</style>
+</head>
+<body>
+
+<section id="v-list" class="scr">
+  <h1>Под гитару</h1>
+  <p class="sub" id="count">Загружаю песни…</p>
+  <div class="search"><input id="q" type="search" placeholder="Найти песню" aria-label="Найти песню" autocomplete="off"></div>
+  <div id="list"></div>
+  <div class="empty" id="empty" hidden>
+    <h2>Песен пока нет</h2>
+    <ol>
+      <li>Открой свой песенник на claude.ai и нажми «Скопировать все песни для Telegram».</li>
+      <li>Вернись сюда, нажми «Добавить песни» и вставь.</li>
+    </ol>
+    <button class="btn" id="empty-imp" type="button">Добавить песни</button>
+  </div>
+  <button class="fab" id="fab" type="button" aria-label="Добавить песни">+</button>
+</section>
+
+<section id="v-song" class="scr" hidden>
+  <p class="artist" id="s-artist"></p>
+  <h2 id="s-title"></h2>
+  <div class="seg" role="tablist" aria-label="Вариант">
+    <button id="m-free" type="button" role="tab">Без каподастра</button>
+    <button id="m-capo" type="button" role="tab">С каподастром</button>
+  </div>
+  <div class="info"><div class="n" id="s-n"></div><p><strong id="s-head"></strong><span id="s-sub"></span></p></div>
+  <div class="tune">
+    <button id="k-down" type="button" aria-label="На полтона ниже">−</button>
+    <span id="k-val"></span>
+    <button id="k-up" type="button" aria-label="На полтона выше">+</button>
+    <button id="k-auto" type="button">Сбросить</button>
+    <label class="tg"><input id="simple" type="checkbox" checked> Простые</label>
+  </div>
+  <div id="shapes"></div>
+  <div id="sheet" class="sheet"></div>
+  <div class="sfoot">
+    <a id="s-src" href="#" target="_blank" rel="noopener">Оригинал ↗</a>
+    <button class="btn lite" id="s-edit" type="button">Изменить</button>
+  </div>
+</section>
+
+<section id="v-import" class="scr" hidden>
+  <h1>Добавить песни</h1>
+  <ol class="steps">
+    <li>В песеннике на claude.ai нажми «Скопировать все песни для Telegram». Подойдёт и то, что копирует закладка «Забрать песни».</li>
+    <li>Вставь в поле ниже. Песни добавятся сами.</li>
+  </ol>
+  <textarea id="bundle" spellcheck="false" placeholder="Вставь сюда скопированные песни" aria-label="Скопированные песни"></textarea>
+  <div class="row"><button class="btn" id="b-go" type="button">Добавить</button><span class="mute" id="b-msg"></span></div>
+  <p class="mute" style="margin-top:28px">Или добавь одну песню вручную: вставь её текст с аккордами над строчками.</p>
+  <button class="btn lite" id="b-new" type="button">Добавить вручную</button>
+</section>
+
+<section id="v-edit" class="scr" hidden>
+  <h1 id="e-head">Новая песня</h1>
+  <div class="form">
+    <label>Исполнитель<input id="f-artist" autocomplete="off"></label>
+    <label>Название<input id="f-title" autocomplete="off"></label>
+    <label>Текст с аккордами<textarea id="f-text" rows="14" spellcheck="false" placeholder="Аккорды строкой над словами, как на amdm.ru"></textarea></label>
+  </div>
+  <div class="row"><button class="btn" id="e-save" type="button">Сохранить</button><button class="btn lite" id="e-del" type="button">Удалить песню</button><span class="mute" id="e-msg"></span></div>
+</section>
+
+<div class="bar" id="bar" hidden>
+  <button id="play" type="button" aria-pressed="false" aria-label="Автопрокрутка">
+    <svg class="i-play" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.2v11.6L13.5 8z"/></svg>
+    <svg class="i-pause" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 2h3.2v12H3.5zM9.3 2h3.2v12H9.3z"/></svg>
+  </button>
+  <button id="slower" type="button" aria-label="Медленнее">−</button>
+  <span class="val" id="sp">3</span>
+  <button id="faster" type="button" aria-label="Быстрее">+</button>
+  <span class="sep"></span>
+  <button id="smaller" type="button" aria-label="Шрифт мельче">A−</button>
+  <button id="bigger" type="button" aria-label="Шрифт крупнее">A+</button>
+</div>
+<div id="toast" hidden></div>
+
+<script>
+{
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const https = u => typeof u === 'string' && /^https:\/\//i.test(u) ? u : '';
+  const tg = window.Telegram && window.Telegram.WebApp;
+  const haptic = () => { try { tg && tg.HapticFeedback && tg.HapticFeedback.selectionChanged(); } catch (e) {} };
+  let toastT = 0;
+  const toast = t => { const el = $('toast'); el.textContent = t; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { el.hidden = true; }, 2600); };
+
+  /* ===== Хранилище: облако Telegram или браузер ===== */
+  const CS = tg && tg.initData && tg.CloudStorage && tg.isVersionAtLeast && tg.isVersionAtLeast('6.9') ? tg.CloudStorage : null;
+  const P = 'pz:';
+  const store = CS ? {
+    keys: () => new Promise((ok, no) => CS.getKeys((e, k) => e ? no(e) : ok(k || []))),
+    get: keys => new Promise((ok, no) => CS.getItems(keys, (e, v) => e ? no(e) : ok(v || {}))),
+    set: (k, v) => new Promise((ok, no) => CS.setItem(k, v, e => e ? no(e) : ok())),
+    del: keys => new Promise((ok, no) => CS.removeItems(keys, e => e ? no(e) : ok()))
+  } : {
+    keys: async () => Object.keys(localStorage).filter(k => k.startsWith(P)).map(k => k.slice(P.length)),
+    get: async keys => Object.fromEntries(keys.map(k => [k, localStorage.getItem(P + k) || ''])),
+    set: async (k, v) => { localStorage.setItem(P + k, v); },
+    del: async keys => { keys.forEach(k => localStorage.removeItem(P + k)); }
+  };
+  const lsGet = (k, d) => { try { const v = localStorage.getItem('pzp:' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
+  const lsSet = (k, v) => { try { localStorage.setItem('pzp:' + k, JSON.stringify(v)); } catch (e) {} };
+  const CHUNK = 4000;
+  const safeId = s => String(s || '').replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 100);
+  let songs = new Map();
+  const texts = new Map();
+  async function loadAll() {
+    const ks = (await store.keys()).filter(k => k.startsWith('m_'));
+    const out = new Map();
+    for (let i = 0; i < ks.length; i += 50) {
+      const v = await store.get(ks.slice(i, i + 50));
+      for (const [k, raw] of Object.entries(v)) {
+        try { const m = JSON.parse(raw); if (m && typeof m === 'object') out.set(k.slice(2), { ...m, id: k.slice(2) }); } catch (e) {}
+      }
+    }
+    songs = out;
+  }
+  async function loadText(id) {
+    if (texts.has(id)) return texts.get(id);
+    const m = songs.get(id);
+    if (!m) return '';
+    const keys = Array.from({ length: m.n || 0 }, (_, i) => `t_${id}_${i}`);
+    const v = keys.length ? await store.get(keys) : {};
+    const t = keys.map(k => v[k] || '').join('');
+    texts.set(id, t);
+    return t;
+  }
+  async function saveSong(id, meta, text) {
+    const old = songs.get(id);
+    const parts = [];
+    for (let i = 0; i < text.length; i += CHUNK) parts.push(text.slice(i, i + CHUNK));
+    for (let i = 0; i < parts.length; i++) await store.set(`t_${id}_${i}`, parts[i]);
+    const m = { a: meta.a || '', t: meta.t || 'Без названия', s: https(meta.s), n: parts.length, b: meta.b || 0, sf: meta.sf ?? null, sc: meta.sc ?? null, d: meta.d || Date.now() };
+    await store.set('m_' + id, JSON.stringify(m));
+    if (old && old.n > parts.length) await store.del(Array.from({ length: old.n - parts.length }, (_, i) => `t_${id}_${parts.length + i}`));
+    songs.set(id, { ...m, id });
+    texts.set(id, text);
+  }
+  async function saveMeta(id) {
+    const m = { ...songs.get(id) };
+    delete m.id;
+    await store.set('m_' + id, JSON.stringify(m));
+  }
+  async function removeSong(id) {
+    const m = songs.get(id);
+    if (!m) return;
+    await store.del(['m_' + id, ...Array.from({ length: m.n || 0 }, (_, i) => `t_${id}_${i}`)]);
+    songs.delete(id);
+    texts.delete(id);
+  }
+
+  /* ===== Аккорды и транспонирование ===== */
+  const NOTE = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'H'];
+  const KSET = new Set(['Am', 'Dm', 'E', 'Em', 'F', 'G', 'D', 'C']);
+  const OPEN = new Set(['Am', 'Dm', 'E', 'Em', 'F', 'G', 'D', 'C', 'A', 'E7', 'A7', 'D7', 'G7', 'C7', 'Am7', 'Dm7', 'Em7', 'H7']);
+  const BASE = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, H: 11 };
+  const CH = /^([A-H])([#b♯♭]?)([^/]*?)(?:\/([A-H])([#b♯♭]?))?$/;
+  const QOK = /^(?:maj|min|m|M|dim|aug|sus|add|no|\+|°|ø|[0-9]|[#b♭♯]|\(|\)|,|-)*$/;
+  const SEP = /^(?:\|+|\/|-|–|—|\.{2,}|…|:|\*|[xх×]\d+|\(?[xх×]\s?\d+\)?|\d+[xх×]|n\.?c\.?)$/i;
+  const LABEL = /^\s*[\[(]?\s*(?:\d+\s*[.)]?\s*)?(?:куплет|припев|пред-?припев|вступление|вступ|интро|проигрыш|бридж|бриж|переход|кода|концовка|окончание|финал|соло|аутро|intro|verse|chorus|pre-?chorus|bridge|outro|solo|interlude)/i;
+  const CAPO = /(?:капод?астр\w*|капо|capo)\D{0,12}(\d{1,2})/i;
+  const pc = (l, a, gB) => {
+    if (l === 'B') return gB ? 10 : ((11 + (a === '#' || a === '♯' ? 1 : a ? -1 : 0)) % 12);
+    let v = BASE[l];
+    if (a === '#' || a === '♯') v++; else if (a) v--;
+    return (v + 12) % 12;
+  };
+  const parseChord = (tok, gB) => {
+    const t = tok.replace(/^\(+/, '').replace(/[),.;]+$/, '');
+    const m = CH.exec(t);
+    if (!m || !QOK.test(m[3])) return null;
+    return { root: pc(m[1], m[2], gB), q: m[3], bass: m[4] ? pc(m[4], m[5], gB) : null,
+      minor: /^(?:m(?!aj)|min|-|dim|°|ø)/.test(m[3]), h: m[1] === 'H' };
+  };
+  const chordName = (c, t, simple) => {
+    const r = (c.root + t) % 12;
+    if (simple) return NOTE[r] + (c.minor ? 'm' : '');
+    return NOTE[r] + c.q + (c.bass != null ? '/' + NOTE[(c.bass + t) % 12] : '');
+  };
+  const lineChords = (s, gB) => {
+    const out = [], re = /\S+/g;
+    let m;
+    while ((m = re.exec(s))) {
+      if (SEP.test(m[0])) continue;
+      const c = parseChord(m[0], gB);
+      if (!c) return null;
+      out.push({ col: m.index + (m[0].match(/^\(+/)?.[0].length || 0), c });
+    }
+    return out.length ? out : null;
+  };
+  function parseSong(raw) {
+    const text = String(raw || '').replace(/\r\n?/g, '\n').replace(/\u00a0/g, ' ').replace(/\t/g, '    ');
+    const lines = text.split('\n');
+    const isLab = s => LABEL.test(s) || (/:\s*$/.test(s) && s.trim().length <= 32) || /^\s*\[[^\]]{1,30}\]\s*$/.test(s);
+    const build = gB => {
+      const items = [];
+      let hasH = false;
+      for (let i = 0; i < lines.length; i++) {
+        const s = lines[i].replace(/\s+$/, '');
+        if (!s.trim()) { items.push({ k: 'gap' }); continue; }
+        if (CAPO.test(s) && s.length < 80) { items.push({ k: 'info', text: s.trim() }); continue; }
+        if (isLab(s)) {
+          const k = s.indexOf(':');
+          const head = k >= 0 ? s.slice(0, k + 1) : s, tail = k >= 0 ? s.slice(k + 1) : '';
+          const ch = tail.trim() ? lineChords(tail, gB) : null;
+          if (!tail.trim() || ch) {
+            if (ch) ch.forEach(x => { hasH = hasH || x.c.h; });
+            items.push({ k: 'label', text: head.trim(), chords: ch || [] });
+            continue;
+          }
+        }
+        const ch = lineChords(s, gB);
+        if (ch) {
+          ch.forEach(x => { hasH = hasH || x.c.h; });
+          const nx = lines[i + 1];
+          if (nx != null && nx.trim() && !lineChords(nx, gB) && !isLab(nx) && !CAPO.test(nx)) {
+            items.push({ k: 'lyric', text: nx.replace(/\s+$/, ''), chords: ch });
+            i++;
+          } else items.push({ k: 'chords', chords: ch });
+          continue;
+        }
+        items.push({ k: 'lyric', text: s, chords: [] });
+      }
+      return { items, hasH };
+    };
+    let r = build(false);
+    if (r.hasH) r = build(true);
+    const cm = CAPO.exec(text);
+    return { items: r.items, capo: cm ? Math.min(11, +cm[1]) : 0 };
+  }
+  const allChords = model => model.items.flatMap(it => it.chords ? it.chords.map(x => x.c) : []);
+  const mod = (n, m = 12) => ((n % m) + m) % m;
+  const rel12 = n => { const r = mod(n); return r > 6 ? r - 12 : r; };
+  // mode 'capo': звучит как в оригинале, каподастр 0–7; mode 'free': без каподастра, тональность любая
+  function autoShift(model, mode) {
+    const cs = allChords(model);
+    let best = 0, bk = null;
+    for (let t = 0; t < 12; t++) {
+      let core = 0, open = 0;
+      for (const c of cs) { const n = chordName(c, t, true); if (KSET.has(n)) core++; if (OPEN.has(n)) open++; }
+      let pen;
+      if (mode === 'capo') { const capo = mod(model.capo - t); pen = capo <= 7 ? capo : 50 + (12 - capo); }
+      else pen = Math.abs(rel12(t - model.capo));
+      const key = [cs.length ? core / cs.length : 1, cs.length ? open / cs.length : 1, -pen];
+      if (!bk || key[0] > bk[0] + 1e-9 || (Math.abs(key[0] - bk[0]) < 1e-9 && (key[1] > bk[1] + 1e-9 || (Math.abs(key[1] - bk[1]) < 1e-9 && key[2] > bk[2])))) { bk = key; best = t; }
+    }
+    return best;
+  }
+  const semis = n => n === 1 ? 'полутон' : n < 5 ? 'полутона' : 'полутонов';
+  const ROMAN = ['—', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII'];
+  function modeInfo(model, t, mode) {
+    if (mode === 'capo') {
+      const capo = mod(model.capo - t);
+      if (capo === 0) return ['—', 'Без каподастра', 'звучит как в оригинале'];
+      if (capo <= 7) return [ROMAN[capo], `Каподастр на ${capo} ладу`, 'звучит как в оригинале'];
+    }
+    const r = rel12(t - model.capo);
+    return ['—', 'Без каподастра', r === 0 ? 'звучит как в оригинале' : `на ${Math.abs(r)} ${semis(Math.abs(r))} ${r > 0 ? 'выше' : 'ниже'} оригинала`];
+  }
+
+  /* ===== Отрисовка ===== */
+  function place(chords, nm) {
+    let end = -1;
+    return chords.map(x => { const name = nm(x.c), col = Math.max(x.col, end + 1); end = col + name.length; return { col, name, c: x.c }; });
+  }
+  function renderSheet(model, t, simple) {
+    const nm = c => chordName(c, t, simple);
+    const cls = c => KSET.has(chordName(c, t, true)) ? '' : 'u';
+    const row = chords => {
+      let s = '', pos = 0;
+      for (const p of place(chords, nm)) { s += ' '.repeat(Math.max(0, p.col - pos)) + `<b class="${cls(p.c)}">${esc(p.name)}</b>`; pos = p.col + p.name.length; }
+      return s;
+    };
+    const lyric = (text, chords) => {
+      const ps = place(chords, nm);
+      const need = ps.length ? ps[ps.length - 1].col + 1 : 0;
+      if (text.length < need) text += ' '.repeat(need - text.length);
+      let out = '', pos = 0;
+      for (const p of ps) { out += esc(text.slice(pos, p.col)) + `<i class="c ${cls(p.c)}" data-c="${esc(p.name)}">${esc(text[p.col])}</i>`; pos = p.col + 1; }
+      return out + esc(text.slice(pos));
+    };
+    let html = '', open = false;
+    for (const it of model.items) {
+      if (it.k === 'gap') { if (open) { html += '</section>'; open = false; } continue; }
+      if (it.k === 'info') continue;
+      if (!open) { html += '<section>'; open = true; }
+      if (it.k === 'label') html += `<p class="lab">${esc(it.text)}${it.chords.length ? ' ' + it.chords.map(x => `<b class="${cls(x.c)}">${esc(nm(x.c))}</b>`).join(' ') : ''}</p>`;
+      else if (it.k === 'chords') html += `<p class="cl">${row(it.chords)}</p>`;
+      else if (it.chords.length) html += `<p>${lyric(it.text, it.chords)}</p>`;
+      else html += `<p class="n">${esc(it.text)}</p>`;
+    }
+    if (open) html += '</section>';
+    return html;
+  }
+  const SHAPES = {
+    C: [-1, 3, 2, 0, 1, 0], D: [-1, -1, 0, 2, 3, 2], Dm: [-1, -1, 0, 2, 3, 1], E: [0, 2, 2, 1, 0, 0],
+    Em: [0, 2, 2, 0, 0, 0], F: [1, 3, 3, 2, 1, 1], G: [3, 2, 0, 0, 0, 3], Am: [-1, 0, 2, 2, 1, 0],
+    A: [-1, 0, 2, 2, 2, 0], E7: [0, 2, 0, 1, 0, 0], A7: [-1, 0, 2, 0, 2, 0], D7: [-1, -1, 0, 2, 1, 2],
+    G7: [3, 2, 0, 0, 0, 1], C7: [-1, 3, 2, 3, 1, 0], Am7: [-1, 0, 2, 0, 1, 0], Dm7: [-1, -1, 0, 2, 1, 1],
+    Em7: [0, 2, 0, 0, 0, 0], H7: [-1, 2, 1, 2, 0, 2]
+  };
+  function shapeFor(name) {
+    if (SHAPES[name]) return { f: SHAPES[name], barre: name === 'F' ? 1 : 0 };
+    const m = /^([A-H]#?)(m?)$/.exec(name);
+    if (!m) return null;
+    const r = NOTE.indexOf(m[1]), min = !!m[2];
+    const fe = mod(r - 4), fa = mod(r - 9);
+    if (fe && (!fa || fe <= fa)) return { f: min ? [fe, fe + 2, fe + 2, fe, fe, fe] : [fe, fe + 2, fe + 2, fe + 1, fe, fe], barre: fe };
+    return { f: min ? [-1, fa, fa + 2, fa + 2, fa + 1, fa] : [-1, fa, fa + 2, fa + 2, fa + 2, fa], barre: fa };
+  }
+  function chordBox(name) {
+    const s = shapeFor(name);
+    if (!s) return '';
+    const { f, barre } = s, start = barre > 1 ? barre : 1;
+    const X = i => 18 + i * 12, Y = j => 20 + j * 17, mid = n => Y(n - start) + 8.5;
+    let g = '';
+    for (let i = 0; i < 6; i++) g += `<line x1="${X(i)}" y1="${Y(0)}" x2="${X(i)}" y2="${Y(4)}"/>`;
+    for (let j = 1; j < 5; j++) g += `<line x1="${X(0)}" y1="${Y(j)}" x2="${X(5)}" y2="${Y(j)}"/>`;
+    if (start === 1) g += `<rect class="nut" x="${X(0) - 1}" y="${Y(0) - 4}" width="${X(5) - X(0) + 2}" height="5" rx="1"/>`;
+    else g += `<text class="fr" x="6" y="${mid(start) + 4}">${start}</text>`;
+    if (barre) {
+      const idx = f.map((v, i) => v === barre ? i : -1).filter(i => i >= 0);
+      const a = Math.min(...idx), b = Math.max(...idx);
+      g += `<rect class="dot" x="${X(a) - 5}" y="${mid(barre) - 5}" width="${X(b) - X(a) + 10}" height="10" rx="5"/>`;
+    }
+    f.forEach((v, i) => {
+      if (v < 0) g += `<text class="mk" x="${X(i)}" y="12">×</text>`;
+      else if (v === 0) g += `<circle class="op" cx="${X(i)}" cy="8.5" r="3.2"/>`;
+      else if (v !== barre) g += `<circle class="dot" cx="${X(i)}" cy="${mid(v)}" r="5"/>`;
+    });
+    const isBarre = barre > 0 && name !== 'F';
+    return `<figure class="${isBarre ? 'x' : ''}"><figcaption>${esc(name)}</figcaption><svg viewBox="0 0 92 92" role="img" aria-label="Аппликатура ${esc(name)}">${g}</svg></figure>`;
+  }
+
+  /* ===== Экраны ===== */
+  let view = 'list', cur = null, model = null, editId = null;
+  const pref = { mode: lsGet('mode', 'free'), simple: lsGet('simple', true) };
+  const sortKey = s => ((s.a || '') + '\u0001' + (s.t || '')).toLowerCase();
+  function show(v) {
+    view = v;
+    for (const s of ['list', 'song', 'import', 'edit']) $('v-' + s).hidden = s !== v;
+    $('bar').hidden = v !== 'song';
+    if (v !== 'song') setOn(false);
+    if (tg && tg.BackButton) { if (v === 'list') tg.BackButton.hide(); else tg.BackButton.show(); }
+    scrollTo(0, 0);
+  }
+  function back() {
+    haptic();
+    if (view === 'edit' && editId && songs.has(editId)) openSong(editId);
+    else { show('list'); renderList(); }
+  }
+  function renderList() {
+    const q = $('q').value.trim().toLowerCase();
+    const all = [...songs.values()].sort((a, b) => sortKey(a).localeCompare(sortKey(b), 'ru'));
+    const list = all.filter(s => !q || ((s.a || '') + ' ' + (s.t || '')).toLowerCase().includes(q));
+    let html = '', letter = '';
+    for (const s of list) {
+      const l = ((s.a || s.t || '#')[0] || '#').toUpperCase();
+      if (!q && l !== letter) { letter = l; html += `<p class="letter">${esc(l)}</p>`; }
+      html += `<button type="button" data-id="${esc(s.id)}">${s.a ? `<span>${esc(s.a)}</span>` : ''}<b>${esc(s.t || 'Без названия')}</b></button>`;
+    }
+    $('list').innerHTML = html || (all.length ? '<p class="mute">Ничего не нашлось</p>' : '');
+    $('empty').hidden = all.length > 0;
+    $('count').textContent = all.length ? `${all.length} ${all.length % 10 === 1 && all.length % 100 !== 11 ? 'песня' : [2, 3, 4].includes(all.length % 10) && ![12, 13, 14].includes(all.length % 100) ? 'песни' : 'песен'}` : 'Твой песенник';
+  }
+  $('list').addEventListener('click', e => { const b = e.target.closest('button[data-id]'); if (b) { haptic(); openSong(b.dataset.id); } });
+
+  const shiftOf = (s, mode) => { const v = mode === 'capo' ? s.sc : s.sf; return Number.isInteger(v) ? mod(v) : autoShift(model, mode); };
+  async function openSong(id) {
+    const s = songs.get(id);
+    if (!s) return;
+    cur = id;
+    show('song');
+    $('s-artist').textContent = s.a || '';
+    $('s-title').textContent = s.t || 'Без названия';
+    $('sheet').innerHTML = '<p class="mute">Загружаю…</p>';
+    $('shapes').innerHTML = '';
+    let text = '';
+    try { text = await loadText(id); } catch (e) { $('sheet').innerHTML = '<p class="mute">Не получилось загрузить песню. Попробуй ещё раз.</p>'; return; }
+    if (cur !== id) return;
+    model = parseSong(text);
+    if (s.b !== model.capo && !model.capo && s.b) model.capo = s.b;
+    renderSong();
+  }
+  function renderSong() {
+    const s = songs.get(cur);
+    if (!s || !model) return;
+    const mode = pref.mode, t = shiftOf(s, mode), auto = autoShift(model, mode);
+    $('m-free').classList.toggle('on', mode === 'free');
+    $('m-capo').classList.toggle('on', mode === 'capo');
+    $('m-free').setAttribute('aria-selected', String(mode === 'free'));
+    $('m-capo').setAttribute('aria-selected', String(mode === 'capo'));
+    const [n, head, sub] = modeInfo(model, t, mode);
+    $('s-n').textContent = n;
+    $('s-n').hidden = n === '—';
+    $('s-head').textContent = head;
+    $('s-sub').textContent = sub;
+    const r = rel12(t - auto);
+    $('k-val').textContent = 'тон ' + (r > 0 ? '+' : r < 0 ? '−' : '') + Math.abs(r);
+    $('k-auto').hidden = t === auto;
+    $('simple').checked = pref.simple;
+    const seen = new Set(), names = [];
+    for (const c of allChords(model)) { const nm = chordName(c, t, pref.simple); if (!seen.has(nm)) { seen.add(nm); names.push(nm); } }
+    $('shapes').innerHTML = names.slice(0, 18).map(chordBox).join('');
+    $('sheet').innerHTML = renderSheet(model, t, pref.simple);
+    const src = https(s.s);
+    $('s-src').hidden = !src;
+    $('s-src').href = src || '#';
+  }
+  const setMode = m => { if (pref.mode === m) return; haptic(); pref.mode = m; lsSet('mode', m); renderSong(); };
+  $('m-free').addEventListener('click', () => setMode('free'));
+  $('m-capo').addEventListener('click', () => setMode('capo'));
+  let metaT = 0;
+  const shiftBy = d => {
+    const s = songs.get(cur);
+    if (!s || !model) return;
+    haptic();
+    const t = mod(shiftOf(s, pref.mode) + d);
+    if (pref.mode === 'capo') s.sc = t; else s.sf = t;
+    renderSong();
+    clearTimeout(metaT);
+    const id = cur;
+    metaT = setTimeout(() => saveMeta(id).catch(() => {}), 800);
+  };
+  $('k-down').addEventListener('click', () => shiftBy(-1));
+  $('k-up').addEventListener('click', () => shiftBy(1));
+  $('k-auto').addEventListener('click', () => {
+    const s = songs.get(cur);
+    if (!s) return;
+    haptic();
+    if (pref.mode === 'capo') s.sc = null; else s.sf = null;
+    renderSong();
+    saveMeta(cur).catch(() => {});
+  });
+  $('simple').addEventListener('change', e => { pref.simple = e.target.checked; lsSet('simple', pref.simple); renderSong(); });
+  $('s-edit').addEventListener('click', async () => { haptic(); await openEditor(cur); });
+
+  /* ===== Добавление и правка ===== */
+  const parseTitle = t => {
+    const head = String(t || '').split(/\s*(?:,\s*аккорды|\.\s*Аккорды|:\s*аккорды|\s+аккорды)/i)[0].trim();
+    const p = head.split(/\s+[-–—]\s+/);
+    return p.length > 1 ? { a: p[0].trim(), t: p.slice(1).join(' - ').trim() } : { a: '', t: head };
+  };
+  function parseBundle(s) {
+    s = String(s || '').trim();
+    if (!s.startsWith('SONGBOOK1')) return null;
+    try {
+      const a = JSON.parse(s.slice(9).trim());
+      return Array.isArray(a) ? a.filter(x => x && typeof x.text === 'string' && x.text.trim() && x.text.length < 200000).slice(0, 600) : null;
+    } catch (e) { return null; }
+  }
+  let importing = false;
+  async function runImport() {
+    if (importing) return;
+    const items = parseBundle($('bundle').value);
+    const msg = $('b-msg');
+    if (!items) { msg.textContent = 'Это не похоже на скопированные песни. Скопируй ещё раз.'; return; }
+    if (!items.length) { msg.textContent = 'Песен в скопированном нет.'; return; }
+    importing = true;
+    $('b-go').disabled = true;
+    let okN = 0, i = 0;
+    for (const it of items) {
+      i++;
+      msg.textContent = `Сохраняю ${i} из ${items.length}…`;
+      const id = safeId(it.id) || 'n' + Date.now().toString(36) + i;
+      const old = songs.get(id);
+      let a = '', t = 'Без названия';
+      if (typeof it.artist === 'string' && typeof it.title === 'string' && it.title) { a = it.artist; t = it.title; }
+      else if (old) { a = old.a; t = old.t; }
+      else if (it.title) { const p = parseTitle(it.title); a = p.a; t = p.t || t; }
+      const text = String(it.text).replace(/\r\n?/g, '\n').replace(/\s+$/, '');
+      try {
+        await saveSong(id, { a, t, s: it.src || (old && old.s), b: parseSong(text).capo, sf: null, sc: null, d: old ? old.d : Date.now() }, text);
+        okN++;
+      } catch (e) {
+        msg.textContent = 'Облако Telegram не приняло песню, пробую ещё раз…';
+        await new Promise(r => setTimeout(r, 1500));
+        try { await saveSong(id, { a, t, s: it.src, b: parseSong(text).capo, d: Date.now() }, text); okN++; } catch (e2) {}
+      }
+    }
+    importing = false;
+    $('b-go').disabled = false;
+    msg.textContent = `Готово: ${okN} из ${items.length}.`;
+    if (okN === items.length) { $('bundle').value = ''; toast(`Добавлено песен: ${okN}`); show('list'); renderList(); }
+  }
+  $('b-go').addEventListener('click', runImport);
+  $('bundle').addEventListener('paste', () => setTimeout(() => { if (parseBundle($('bundle').value)) runImport(); }, 0));
+  const openImport = () => { haptic(); show('import'); };
+  $('fab').addEventListener('click', openImport);
+  $('empty-imp').addEventListener('click', openImport);
+  $('b-new').addEventListener('click', () => openEditor(null));
+
+  let delArmed = 0;
+  const resetDel = () => { clearTimeout(delArmed); delArmed = 0; $('e-del').textContent = 'Удалить песню'; };
+  async function openEditor(id) {
+    editId = id;
+    const s = id ? songs.get(id) : null;
+    show('edit');
+    $('e-head').textContent = s ? 'Изменить песню' : 'Новая песня';
+    $('f-artist').value = s ? s.a || '' : '';
+    $('f-title').value = s ? s.t || '' : '';
+    $('f-text').value = s ? await loadText(id) : '';
+    $('e-del').hidden = !s;
+    $('e-msg').textContent = '';
+    resetDel();
+  }
+  $('e-save').addEventListener('click', async () => {
+    const t = $('f-title').value.trim(), text = $('f-text').value.replace(/\s+$/, '');
+    if (!t) { $('e-msg').textContent = 'Напиши название.'; return; }
+    if (!text) { $('e-msg').textContent = 'Вставь текст с аккордами.'; return; }
+    const old = editId ? songs.get(editId) : null;
+    const id = old ? old.id : 'n' + Date.now().toString(36);
+    const same = old && texts.get(id) === text;
+    $('e-msg').textContent = 'Сохраняю…';
+    try { await saveSong(id, { a: $('f-artist').value.trim(), t, s: old && old.s, b: parseSong(text).capo, sf: same ? old.sf : null, sc: same ? old.sc : null, d: old ? old.d : Date.now() }, text); }
+    catch (e) { $('e-msg').textContent = 'Не сохранилось, попробуй ещё раз.'; return; }
+    toast('Сохранено');
+    openSong(id);
+  });
+  $('e-del').addEventListener('click', async () => {
+    if (!delArmed) { $('e-del').textContent = 'Точно удалить?'; delArmed = setTimeout(resetDel, 4000); return; }
+    resetDel();
+    try { await removeSong(editId); } catch (e) { $('e-msg').textContent = 'Не удалилось, попробуй ещё раз.'; return; }
+    toast('Песня удалена');
+    editId = null;
+    show('list');
+    renderList();
+  });
+
+  /* ===== Прокрутка и шрифт ===== */
+  let fs = lsGet('fs', 15);
+  const applyFs = () => document.documentElement.style.setProperty('--fs', fs + 'px');
+  const setFs = d => { haptic(); fs = Math.min(24, Math.max(13, fs + d)); applyFs(); lsSet('fs', fs); };
+  $('smaller').addEventListener('click', () => setFs(-1));
+  $('bigger').addEventListener('click', () => setFs(1));
+  applyFs();
+  let on = false, sp = lsGet('sp', 3), acc = 0, last = 0, raf = 0;
+  const atEnd = () => innerHeight + scrollY >= document.documentElement.scrollHeight - 1;
+  const tick = t => {
+    if (!on) return;
+    if (last) { acc += (t - last) / 1000 * sp * 7; const px = Math.floor(acc); if (px) { scrollBy(0, px); acc -= px; } }
+    last = t;
+    if (atEnd()) { setOn(false); return; }
+    raf = requestAnimationFrame(tick);
+  };
+  function setOn(v) {
+    on = v; last = 0; acc = 0;
+    cancelAnimationFrame(raf);
+    $('play').classList.toggle('on', v);
+    $('play').setAttribute('aria-pressed', String(v));
+    if (v) raf = requestAnimationFrame(tick);
+  }
+  const setSp = d => { haptic(); sp = Math.min(10, Math.max(1, sp + d)); $('sp').textContent = sp; lsSet('sp', sp); };
+  $('play').addEventListener('click', () => { haptic(); setOn(!on); });
+  $('slower').addEventListener('click', () => setSp(-1));
+  $('faster').addEventListener('click', () => setSp(1));
+  $('sp').textContent = sp;
+  $('q').addEventListener('input', renderList);
+
+  /* ===== Запуск ===== */
+  if (tg) {
+    try {
+      tg.ready();
+      tg.expand();
+      tg.setHeaderColor && tg.setHeaderColor('#ffffff');
+      tg.setBackgroundColor && tg.setBackgroundColor('#ffffff');
+      if (tg.isVersionAtLeast && tg.isVersionAtLeast('7.10') && tg.setBottomBarColor) tg.setBottomBarColor('#ffffff');
+      if (tg.isVersionAtLeast && tg.isVersionAtLeast('7.7') && tg.disableVerticalSwipes) tg.disableVerticalSwipes();
+      tg.BackButton && tg.BackButton.onClick(back);
+    } catch (e) {}
+  }
+  (async () => {
+    try { await loadAll(); }
+    catch (e) { $('count').textContent = 'Не получилось загрузить песни из облака Telegram. Закрой и открой приложение ещё раз.'; return; }
+    renderList();
+    if (!CS) toast('Песни сохраняются в этом браузере. В Telegram они будут в облаке.');
+  })();
+}
+</script>
+</body>
+</html>
