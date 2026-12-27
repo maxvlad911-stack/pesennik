@@ -36,7 +36,11 @@ h1{font-weight:800;font-size:36px;line-height:1.05;letter-spacing:-.02em;margin:
 #list button{display:block;width:100%;text-align:left;border:0;background:none;padding:12px 0;border-bottom:1px solid var(--line);cursor:pointer}
 #list button span{display:block;font-size:13px;color:var(--mute);line-height:1.3}
 #list button b{display:block;font-weight:500;font-size:17px;line-height:1.3}
-.letter{font-size:13px;font-weight:600;color:var(--ch);margin:18px 0 0}
+.band{margin-top:26px}
+.band h3{display:flex;align-items:baseline;gap:8px;margin:0;padding-bottom:4px;font-size:21px;font-weight:800;letter-spacing:-.015em;line-height:1.2}
+.band h3 small{font-size:13px;font-weight:600;color:var(--mute);letter-spacing:0}
+.band button b{font-size:16px!important}
+.empty p{margin:0 0 10px;color:var(--mute)}
 .empty{margin:36px 0;padding:24px;border-radius:20px;background:var(--field)}
 .empty h2{margin:0 0 8px;font-size:22px}
 .empty ol{padding-left:1.2em;margin:10px 0 18px}
@@ -109,12 +113,13 @@ figure.x figcaption::after{content:"баррэ";display:block;font:500 10px Ones
   <div class="search"><input id="q" type="search" placeholder="Найти песню" aria-label="Найти песню" autocomplete="off"></div>
   <div id="list"></div>
   <div class="empty" id="empty" hidden>
-    <h2>Песен пока нет</h2>
+    <h2>Перенеси песни один раз</h2>
+    <p>Все 74 песни лежат в твоём песеннике на claude.ai. После переноса здесь будет меню по группам.</p>
     <ol>
-      <li>Открой свой песенник на claude.ai и нажми «Скопировать все песни для Telegram».</li>
-      <li>Вернись сюда, нажми «Добавить песни» и вставь.</li>
+      <li>В песеннике открой «Забрать песни» и нажми «Скопировать все песни для Telegram».</li>
+      <li>Вернись сюда и нажми кнопку ниже.</li>
     </ol>
-    <button class="btn" id="empty-imp" type="button">Добавить песни</button>
+    <button class="btn" id="empty-imp" type="button">Вставить песни</button>
   </div>
   <button class="fab" id="fab" type="button" aria-label="Добавить песни">+</button>
 </section>
@@ -149,7 +154,7 @@ figure.x figcaption::after{content:"баррэ";display:block;font:500 10px Ones
     <li>Вставь в поле ниже. Песни добавятся сами.</li>
   </ol>
   <textarea id="bundle" spellcheck="false" placeholder="Вставь сюда скопированные песни" aria-label="Скопированные песни"></textarea>
-  <div class="row"><button class="btn" id="b-go" type="button">Добавить</button><span class="mute" id="b-msg"></span></div>
+  <div class="row"><button class="btn" id="b-paste" type="button">Вставить из буфера</button><button class="btn lite" id="b-go" type="button">Добавить</button><span class="mute" id="b-msg"></span></div>
   <p class="mute" style="margin-top:28px">Или добавь одну песню вручную: вставь её текст с аккордами над строчками.</p>
   <button class="btn lite" id="b-new" type="button">Добавить вручную</button>
 </section>
@@ -457,15 +462,21 @@ figure.x figcaption::after{content:"баррэ";display:block;font:500 10px Ones
     const q = $('q').value.trim().toLowerCase();
     const all = [...songs.values()].sort((a, b) => sortKey(a).localeCompare(sortKey(b), 'ru'));
     const list = all.filter(s => !q || ((s.a || '') + ' ' + (s.t || '')).toLowerCase().includes(q));
-    let html = '', letter = '';
-    for (const s of list) {
-      const l = ((s.a || s.t || '#')[0] || '#').toUpperCase();
-      if (!q && l !== letter) { letter = l; html += `<p class="letter">${esc(l)}</p>`; }
-      html += `<button type="button" data-id="${esc(s.id)}">${s.a ? `<span>${esc(s.a)}</span>` : ''}<b>${esc(s.t || 'Без названия')}</b></button>`;
-    }
+    const row = (s, withArtist) => `<button type="button" data-id="${esc(s.id)}">${withArtist && s.a ? `<span>${esc(s.a)}</span>` : ''}<b>${esc(s.t || 'Без названия')}</b></button>`;
+    const groups = new Map();
+    for (const s of all) { const k = (s.a || '').trim() || 'Без исполнителя'; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(s); }
+    const nobody = groups.get('Без исполнителя');
+    if (nobody) { groups.delete('Без исполнителя'); groups.set('Без исполнителя', nobody); }
+    let html = '';
+    if (q) html = list.map(s => row(s, true)).join('');
+    else for (const [a, arr] of groups) html += `<div class="band"><h3>${esc(a)}<small>${arr.length}</small></h3>${arr.map(s => row(s, false)).join('')}</div>`;
     $('list').innerHTML = html || (all.length ? '<p class="mute">Ничего не нашлось</p>' : '');
     $('empty').hidden = all.length > 0;
-    $('count').textContent = all.length ? `${all.length} ${all.length % 10 === 1 && all.length % 100 !== 11 ? 'песня' : [2, 3, 4].includes(all.length % 10) && ![12, 13, 14].includes(all.length % 100) ? 'песни' : 'песен'}` : 'Твой песенник';
+    $('fab').hidden = all.length === 0;
+    document.querySelector('.search').hidden = all.length === 0;
+    const plural = (n, one, few, many) => n % 10 === 1 && n % 100 !== 11 ? one : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? few : many;
+    const gN = [...groups.keys()].filter(k => k !== 'Без исполнителя').length;
+    $('count').textContent = all.length ? `${all.length} ${plural(all.length, 'песня', 'песни', 'песен')}${gN ? ` · ${gN} ${plural(gN, 'группа', 'группы', 'групп')}` : ''}` : 'Твой песенник';
   }
   $('list').addEventListener('click', e => { const b = e.target.closest('button[data-id]'); if (b) { haptic(); openSong(b.dataset.id); } });
 
@@ -591,7 +602,16 @@ figure.x figcaption::after{content:"баррэ";display:block;font:500 10px Ones
   $('bundle').addEventListener('paste', () => setTimeout(() => { if (parseBundle($('bundle').value)) runImport(); }, 0));
   const openImport = () => { haptic(); show('import'); };
   $('fab').addEventListener('click', openImport);
-  $('empty-imp').addEventListener('click', openImport);
+  async function pasteFromClipboard() {
+    haptic();
+    let txt = '';
+    try { if (navigator.clipboard && navigator.clipboard.readText) txt = await navigator.clipboard.readText(); } catch (e) {}
+    show('import');
+    if (parseBundle(txt)) { $('bundle').value = txt; runImport(); }
+    else { $('b-msg').textContent = txt ? 'В буфере не песни. Скопируй их в песеннике ещё раз.' : 'Нажми на поле и вставь.'; $('bundle').focus(); }
+  }
+  $('empty-imp').addEventListener('click', pasteFromClipboard);
+  $('b-paste').addEventListener('click', pasteFromClipboard);
   $('b-new').addEventListener('click', () => openEditor(null));
 
   let delArmed = 0;
