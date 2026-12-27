@@ -59,6 +59,9 @@ h1{font-weight:800;font-size:36px;line-height:1.05;letter-spacing:-.02em;margin:
 .info span{color:var(--mute);font-size:14px}
 .tune{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:14px}
 .tune button{min-width:44px;height:40px;border-radius:20px;border:1px solid var(--line);background:#fff;font-weight:600;cursor:pointer;padding:0 14px}
+#k-fav{font-size:19px;line-height:1;color:var(--mute);padding:0 12px}
+#k-fav.on{color:var(--ch);border-color:var(--ch);background:#fff5f4}
+#list .fv{color:var(--ch);font-size:.8em;margin-left:6px}
 #k-val{min-width:70px;text-align:center;font:700 14px "Roboto Mono",ui-monospace,monospace}
 .tg{display:inline-flex;align-items:center;gap:8px;min-height:40px;font-size:14px;margin-left:auto}
 .tg input{width:18px;height:18px;accent-color:var(--ink)}
@@ -81,6 +84,8 @@ figure.x figcaption::after{content:"баррэ"}
 .sheet p.lab{padding-top:.5em;color:var(--mute)}
 .sheet p.cl{padding-top:.4em}
 .sheet p.ch{padding-top:.5em;line-height:2.5}
+.sheet .rp{color:var(--mute);font-family:Onest,system-ui,sans-serif;font-size:.85em;font-weight:500}
+.sheet p.note{padding-top:.35em;color:var(--mute);font-family:Onest,system-ui,sans-serif;font-size:.85em;white-space:normal}
 .sheet b{color:var(--ch);font-weight:700;letter-spacing:0}
 .sheet i.c{position:relative;font-style:normal}
 .sheet i.c::before{content:attr(data-c);position:absolute;left:0;bottom:100%;font-weight:700;color:var(--ch);white-space:pre;line-height:1.2;letter-spacing:0}
@@ -140,6 +145,7 @@ figure.x figcaption::after{content:"баррэ"}
     <span id="k-val"></span>
     <button id="k-up" type="button" aria-label="На полтона выше">+</button>
     <button id="k-auto" type="button">Сбросить</button>
+    <button id="k-fav" type="button" aria-pressed="false" aria-label="Запомнить эту тональность">☆</button>
     <label class="tg"><input id="simple" type="checkbox" checked> Простые</label>
   </div>
   <div id="shapes"></div>
@@ -288,7 +294,7 @@ figure.x figcaption::after{content:"баррэ"}
     const old = songs.get(id);
     const parts = [];
     for (let i = 0; i < text.length; i += CHUNK) parts.push(text.slice(i, i + CHUNK));
-    const m = { a: meta.a || '', t: meta.t || 'Без названия', s: https(meta.s), n: parts.length, b: meta.b || 0, sf: meta.sf ?? null, sc: meta.sc ?? null, d: meta.d || Date.now(), u: Date.now() };
+    const m = { a: meta.a || '', t: meta.t || 'Без названия', s: https(meta.s), n: parts.length, b: meta.b || 0, sf: meta.sf ?? null, sc: meta.sc ?? null, d: meta.d || Date.now(), u: Date.now(), fv: meta.fv !== undefined ? meta.fv : (old && old.fv) || null };
     let ok = true;
     parts.forEach((x, i) => { ok = local.set(`t_${id}_${i}`, x) && ok; });
     if (old && old.n > parts.length) for (const tk of tkeys(id, old.n, parts.length)) local.del(tk);
@@ -377,8 +383,8 @@ figure.x figcaption::after{content:"баррэ"}
   const BASE = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, H: 11 };
   const CH = /^([A-H])([#b♯♭]?)([^/]*?)(?:\/([A-H])([#b♯♭]?))?$/;
   const QOK = /^(?:maj|min|m|M|dim|aug|sus|add|no|\+|°|ø|[0-9]|[#b♭♯]|\(|\)|,|-)*$/;
-  const SEP = /^(?:\|+|\/|-|–|—|\.{2,}|…|:|\*|[xх×]\d+|\(?[xх×]\s?\d+\)?|\d+[xх×]|n\.?c\.?)$/i;
-  const LABEL = /^\s*[\[(]?\s*(?:\d+\s*[.)]?\s*)?(?:куплет|припев|пред-?припев|вступление|вступ|интро|проигрыш|бридж|бриж|переход|кода|концовка|окончание|финал|соло|аутро|intro|verse|chorus|pre-?chorus|bridge|outro|solo|interlude)/i;
+  const SEP = /^(?:\|+|\/|-|–|—|\.{2,}|…|:|\*|\?|[{}]+|[{}]?\(?[xх×]\s?\d+\)?[{}]?|\(?\d+\s?[xх×]\)?|\(?\d+\)?|\(?(?:раза?|times|повтор\w*|riff\w*|рифф?\w*)[.):]*|n\.?c\.?)$/i;
+  const LABEL = /^\s*[\[(]?\s*(?:\d+\s*[.)]?\s*)?(?:куплет|припев|пред-?припев|пост-?припев|вступление|вступ|интро|проигрыш|бридж|бриж|переход|кода|концовка|окончание|финал|соло|аутро|intro|verse|chorus|pre-?chorus|bridge|outro|solo|interlude)/i;
   const CAPO = /(?:капод?астр\w*|капо|capo)\D{0,12}(\d{1,2})/i;
   const pc = (l, a, gB) => {
     if (l === 'B') return gB ? 10 : ((11 + (a === '#' || a === '♯' ? 1 : a ? -1 : 0)) % 12);
@@ -398,35 +404,65 @@ figure.x figcaption::after{content:"баррэ"}
     if (simple) return NOTE[r] + (c.minor ? 'm' : '');
     return NOTE[r] + c.q + (c.bass != null ? '/' + NOTE[(c.bass + t) % 12] : '');
   };
+  const MARK = /\d|раз|times|riff|рифф/i;
+  const markText = ms => ms.join(' ').replace(/[{}]/g, '').replace(/^[xх×](\d)/i, '×$1').replace(/\s+/g, ' ').trim();
   const lineChords = (s, gB) => {
     const out = [], re = /\S+/g;
+    out.marks = [];
     let m;
     while ((m = re.exec(s))) {
-      if (SEP.test(m[0])) continue;
+      if (SEP.test(m[0])) { if (MARK.test(m[0])) out.marks.push(m[0]); continue; }
       const c = parseChord(m[0], gB);
       if (!c) return null;
-      out.push({ col: m.index + (m[0].match(/^\(+/)?.[0].length || 0), c });
+      const opt = /^\(/.test(m[0]) && /\)$/.test(m[0]);
+      out.push({ col: m.index, c, opt });
     }
     return out.length ? out : null;
   };
   function parseSong(raw) {
     const text = String(raw || '').replace(/\r\n?/g, '\n').replace(/\u00a0/g, ' ').replace(/\t/g, '    ');
-    const lines = text.split('\n');
+    // комментарии авторов подбора: /*D*/ — проходной аккорд, /*↓ ↑↓*/ — бой и пометки
+    const lines = [], notes = [];
+    let inC = false;
+    for (const ln of text.split('\n')) {
+      let line = ln, nt = [];
+      if (inC) {
+        const e = line.indexOf('*/');
+        if (e < 0) { if (line.trim()) nt.push(line.trim()); lines.push(''); notes.push(nt); continue; }
+        if (line.slice(0, e).trim()) nt.push(line.slice(0, e).trim());
+        line = ' '.repeat(e + 2) + line.slice(e + 2); inC = false;
+      }
+      line = line.replace(/\/\*([\s\S]*?)\*\//g, (all, inner) => {
+        const w = inner.trim();
+        if (w && w.split(/\s+/).every(x => SEP.test(x) || parseChord(x, false))) {
+          const r = '(' + w + ')';
+          return r.length <= all.length ? r + ' '.repeat(all.length - r.length) : r;
+        }
+        if (w) nt.push(w);
+        return ' '.repeat(all.length);
+      });
+      const o = line.indexOf('/*');
+      if (o >= 0) { const w = line.slice(o + 2).trim(); if (w) nt.push(w); line = line.slice(0, o); inC = true; }
+      line = line.replace(/(раза?|times)\)(?=[A-H][^\s|]*(?:\s|$))/gi, '$1) ');
+      lines.push(line); notes.push(nt);
+    }
     const isLab = s => LABEL.test(s) || (/:\s*$/.test(s) && s.trim().length <= 32) || /^\s*\[[^\]]{1,30}\]\s*$/.test(s);
     const build = gB => {
       const items = [];
       let hasH = false;
+      const flush = i => { for (const n of notes[i] || []) items.push({ k: 'note', text: n }); };
       for (let i = 0; i < lines.length; i++) {
         const s = lines[i].replace(/\s+$/, '');
-        if (!s.trim()) { items.push({ k: 'gap' }); continue; }
-        if (CAPO.test(s) && s.length < 80) { items.push({ k: 'info', text: s.trim() }); continue; }
+        if (!s.trim()) { if (notes[i] && notes[i].length) flush(i); else items.push({ k: 'gap' }); continue; }
+        if (CAPO.test(s) && s.length < 80) { items.push({ k: 'info', text: s.trim() }); flush(i); continue; }
         if (isLab(s)) {
           const k = s.indexOf(':');
           const head = k >= 0 ? s.slice(0, k + 1) : s, tail = k >= 0 ? s.slice(k + 1) : '';
           const ch = tail.trim() ? lineChords(tail, gB) : null;
           if (!tail.trim() || ch) {
             if (ch) ch.forEach(x => { hasH = hasH || x.c.h; });
-            items.push({ k: 'label', text: head.trim(), chords: ch || [] });
+            items.push({ k: 'label', text: head.trim(), chords: ch || [], mark: ch ? markText(ch.marks) : '' });
+            flush(i);
             continue;
           }
         }
@@ -435,12 +471,15 @@ figure.x figcaption::after{content:"баррэ"}
           ch.forEach(x => { hasH = hasH || x.c.h; });
           const nx = lines[i + 1];
           if (nx != null && nx.trim() && !lineChords(nx, gB) && !isLab(nx) && !CAPO.test(nx)) {
-            items.push({ k: 'lyric', text: nx.replace(/\s+$/, ''), chords: ch });
-            i++;
-          } else items.push({ k: 'chords', chords: ch });
+            items.push({ k: 'lyric', text: nx.replace(/\s+$/, ''), chords: ch, mark: markText(ch.marks) });
+            flush(i); i++; flush(i);
+          } else { items.push({ k: 'chords', chords: ch, mark: markText(ch.marks) }); flush(i); }
           continue;
         }
+        const tk = s.trim().split(/\s+/);
+        if (tk.every(x => SEP.test(x)) && tk.some(x => MARK.test(x))) { items.push({ k: 'note', text: markText(tk.filter(x => MARK.test(x))) }); flush(i); continue; }
         items.push({ k: 'lyric', text: s, chords: [] });
+        flush(i);
       }
       return { items, hasH };
     };
@@ -482,7 +521,7 @@ figure.x figcaption::after{content:"баррэ"}
   /* ===== Отрисовка ===== */
   function place(chords, nm) {
     let end = -1;
-    return chords.map(x => { const name = nm(x.c), col = Math.max(x.col, end + 1); end = col + name.length; return { col, name, c: x.c }; });
+    return chords.map(x => { const name = x.opt ? '(' + nm(x.c) + ')' : nm(x.c), col = Math.max(x.col, end + 1); end = col + name.length; return { col, name, c: x.c }; });
   }
   function renderSheet(model, t, simple) {
     const nm = c => chordName(c, t, simple);
@@ -505,9 +544,11 @@ figure.x figcaption::after{content:"баррэ"}
       if (it.k === 'gap') { if (open) { html += '</section>'; open = false; } continue; }
       if (it.k === 'info') continue;
       if (!open) { html += '<section>'; open = true; }
-      if (it.k === 'label') html += `<p class="lab">${esc(it.text)}${it.chords.length ? ' ' + it.chords.map(x => `<b class="${cls(x.c)}">${esc(nm(x.c))}</b>`).join(' ') : ''}</p>`;
-      else if (it.k === 'chords') html += `<p class="cl">${row(it.chords)}</p>`;
-      else if (it.chords.length) html += `<p class="ch">${lyric(it.text, it.chords)}</p>`;
+      if (it.k === 'note') { html += `<p class="note">${esc(it.text)}</p>`; continue; }
+      const mk = it.mark ? ` <span class="rp">${esc(it.mark)}</span>` : '';
+      if (it.k === 'label') html += `<p class="lab">${esc(it.text)}${it.chords.length ? ' ' + it.chords.map(x => `<b class="${cls(x.c)}">${esc(x.opt ? '(' + nm(x.c) + ')' : nm(x.c))}</b>`).join(' ') : ''}${mk}</p>`;
+      else if (it.k === 'chords') html += `<p class="cl">${row(it.chords)}${mk}</p>`;
+      else if (it.chords.length) html += `<p class="ch">${lyric(it.text, it.chords)}${mk}</p>`;
       else html += `<p class="n">${esc(it.text)}</p>`;
     }
     if (open) html += '</section>';
@@ -574,7 +615,7 @@ figure.x figcaption::after{content:"баррэ"}
     const q = $('q').value.trim().toLowerCase();
     const all = [...songs.values()].sort((a, b) => sortKey(a).localeCompare(sortKey(b), 'ru'));
     const list = all.filter(s => !q || ((s.a || '') + ' ' + (s.t || '')).toLowerCase().includes(q));
-    const row = (s, withArtist) => `<button type="button" data-id="${esc(s.id)}">${withArtist && s.a ? `<span>${esc(s.a)}</span>` : ''}<b>${esc(s.t || 'Без названия')}</b></button>`;
+    const row = (s, withArtist) => `<button type="button" data-id="${esc(s.id)}">${withArtist && s.a ? `<span>${esc(s.a)}</span>` : ''}<b>${esc(s.t || 'Без названия')}${s.fv ? '<span class="fv" aria-label="своя тональность">★</span>' : ''}</b></button>`;
     const groups = new Map();
     for (const s of all) { const k = (s.a || '').trim() || 'Без исполнителя'; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(s); }
     const nobody = groups.get('Без исполнителя');
@@ -592,11 +633,18 @@ figure.x figcaption::after{content:"баррэ"}
   }
   $('list').addEventListener('click', e => { const b = e.target.closest('button[data-id]'); if (b) { haptic(); openSong(b.dataset.id); } });
 
-  const shiftOf = (s, mode) => { const v = mode === 'capo' ? s.sc : s.sf; return Number.isInteger(v) ? mod(v) : autoShift(model, mode); };
+  // тональность песни: своя (★) или подобранная автоматически; + и − только примеряют
+  let vMode = 'free', vShift = { free: null, capo: null };
+  const favOf = s => s && s.fv && (s.fv.m === 'free' || s.fv.m === 'capo') && Number.isInteger(s.fv.t) ? s.fv : null;
+  const baseShift = (s, mode) => { const f = favOf(s); return f && f.m === mode ? mod(f.t) : autoShift(model, mode); };
+  const shiftOf = (s, mode) => Number.isInteger(vShift[mode]) ? mod(vShift[mode]) : baseShift(s, mode);
   async function openSong(id) {
     const s = songs.get(id);
     if (!s) return;
     cur = id;
+    const f = favOf(s);
+    vMode = f ? f.m : pref.mode;
+    vShift = { free: null, capo: null };
     show('song');
     $('s-artist').textContent = s.a || '';
     $('s-title').textContent = s.t || 'Без названия';
@@ -612,7 +660,8 @@ figure.x figcaption::after{content:"баррэ"}
   function renderSong() {
     const s = songs.get(cur);
     if (!s || !model) return;
-    const mode = pref.mode, t = shiftOf(s, mode), auto = autoShift(model, mode);
+    const mode = vMode, t = shiftOf(s, mode), auto = autoShift(model, mode), f = favOf(s);
+    const isFav = !!f && f.m === mode && mod(f.t) === t;
     $('m-free').classList.toggle('on', mode === 'free');
     $('m-capo').classList.toggle('on', mode === 'capo');
     $('m-free').setAttribute('aria-selected', String(mode === 'free'));
@@ -621,10 +670,13 @@ figure.x figcaption::after{content:"баррэ"}
     $('s-n').textContent = n;
     $('s-n').hidden = n === '—';
     $('s-head').textContent = head;
-    $('s-sub').textContent = sub;
+    $('s-sub').textContent = sub + (isFav ? ' · ★ твоя тональность' : '');
+    $('k-fav').classList.toggle('on', isFav);
+    $('k-fav').textContent = isFav ? '★' : '☆';
+    $('k-fav').setAttribute('aria-pressed', String(isFav));
     const r = rel12(t - auto);
     $('k-val').textContent = 'тон ' + (r > 0 ? '+' : r < 0 ? '−' : '') + Math.abs(r);
-    $('k-auto').hidden = t === auto;
+    $('k-auto').hidden = t === baseShift(s, mode);
     $('simple').checked = pref.simple;
     const seen = new Set(), names = [];
     for (const c of allChords(model)) { const nm = chordName(c, t, pref.simple); if (!seen.has(nm)) { seen.add(nm); names.push(nm); } }
@@ -634,20 +686,15 @@ figure.x figcaption::after{content:"баррэ"}
     $('s-src').hidden = !src;
     $('s-src').href = src || '#';
   }
-  const setMode = m => { if (pref.mode === m) return; haptic(); pref.mode = m; lsSet('mode', m); renderSong(); };
+  const setMode = m => { if (vMode === m) return; haptic(); vMode = m; pref.mode = m; lsSet('mode', m); renderSong(); };
   $('m-free').addEventListener('click', () => setMode('free'));
   $('m-capo').addEventListener('click', () => setMode('capo'));
-  let metaT = 0;
   const shiftBy = d => {
     const s = songs.get(cur);
     if (!s || !model) return;
     haptic();
-    const t = mod(shiftOf(s, pref.mode) + d);
-    if (pref.mode === 'capo') s.sc = t; else s.sf = t;
+    vShift[vMode] = mod(shiftOf(s, vMode) + d);
     renderSong();
-    clearTimeout(metaT);
-    const id = cur;
-    metaT = setTimeout(() => saveMeta(id).catch(() => {}), 800);
   };
   $('k-down').addEventListener('click', () => shiftBy(-1));
   $('k-up').addEventListener('click', () => shiftBy(1));
@@ -655,7 +702,16 @@ figure.x figcaption::after{content:"баррэ"}
     const s = songs.get(cur);
     if (!s) return;
     haptic();
-    if (pref.mode === 'capo') s.sc = null; else s.sf = null;
+    vShift[vMode] = null;
+    renderSong();
+  });
+  $('k-fav').addEventListener('click', () => {
+    const s = songs.get(cur);
+    if (!s || !model) return;
+    haptic();
+    const t = shiftOf(s, vMode), f = favOf(s);
+    if (f && f.m === vMode && mod(f.t) === t) { s.fv = null; toast('Звёздочка снята'); }
+    else { s.fv = { m: vMode, t }; vShift[vMode] = null; toast('Песня будет открываться в этой тональности'); }
     renderSong();
     saveMeta(cur).catch(() => {});
   });
@@ -803,7 +859,7 @@ figure.x figcaption::after{content:"баррэ"}
     } catch (e) {}
   }
   // Telegram запоминает страницу: если на сайте версия новее, перезагружаемся в неё
-  const APP_V = '4';
+  const APP_V = '5';
   fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.text() : '').then(v => {
     v = String(v || '').trim();
     if (!/^[0-9a-z.-]{1,20}$/i.test(v) || v === APP_V || importing) return;
