@@ -109,6 +109,10 @@ figure.x figcaption::after{content:"баррэ"}
 #bundle{min-height:140px;margin:14px 0 12px}
 .steps{padding-left:1.2em;margin:14px 0}
 .steps li{margin-bottom:8px}
+.backup{margin:44px 0 0;padding:20px;border-radius:20px;background:var(--field)}
+.backup h3{margin:0 0 6px;font-size:18px}
+.backup p{margin:0 0 14px;color:var(--mute);font-size:14px;line-height:1.4}
+.backup p:last-child{margin:10px 0 0}
 #toast{position:fixed;left:50%;transform:translateX(-50%);top:calc(var(--top) + 14px);z-index:9;background:var(--ink);color:#fff;padding:10px 16px;border-radius:14px;font-size:14px;max-width:calc(100vw - 36px)}
 </style>
 </head>
@@ -120,6 +124,12 @@ figure.x figcaption::after{content:"баррэ"}
   <p class="sub" id="sync" hidden></p>
   <div class="search"><input id="q" type="search" placeholder="Найти песню" aria-label="Найти песню" autocomplete="off"></div>
   <div id="list"></div>
+  <div class="backup" id="backup" hidden>
+    <h3>Резервная копия</h3>
+    <p>Файл со всеми песнями и звёздочками. Отправь его себе в бота или в «Избранное» либо сохрани в «Файлы». Вернуть песни: «+» → «Выбрать файл».</p>
+    <button class="btn lite" id="bk-save" type="button">Сохранить копию песен</button>
+    <p class="mute" id="bk-msg" role="status"></p>
+  </div>
   <div class="empty" id="empty" hidden>
     <h2>Перенеси песни один раз</h2>
     <p>Все 74 песни лежат в твоём песеннике на claude.ai. После переноса здесь будет меню по группам.</p>
@@ -163,7 +173,8 @@ figure.x figcaption::after{content:"баррэ"}
     <li>Вставь в поле ниже. Песни добавятся сами.</li>
   </ol>
   <textarea id="bundle" spellcheck="false" placeholder="Вставь сюда скопированные песни" aria-label="Скопированные песни"></textarea>
-  <div class="row"><button class="btn" id="b-paste" type="button">Вставить из буфера</button><button class="btn lite" id="b-go" type="button">Добавить</button><span class="mute" id="b-msg"></span></div>
+  <div class="row"><button class="btn" id="b-paste" type="button">Вставить из буфера</button><button class="btn lite" id="b-file" type="button">Выбрать файл</button><button class="btn lite" id="b-go" type="button">Добавить</button><span class="mute" id="b-msg"></span></div>
+  <input type="file" id="b-pick" accept=".txt,.json,text/plain,application/json" hidden>
   <p class="mute" style="margin-top:28px">Или добавь одну песню вручную: вставь её текст с аккордами над строчками.</p>
   <button class="btn lite" id="b-new" type="button">Добавить вручную</button>
 </section>
@@ -626,6 +637,7 @@ figure.x figcaption::after{content:"баррэ"}
     $('list').innerHTML = html || (all.length ? '<p class="mute">Ничего не нашлось</p>' : '');
     $('empty').hidden = all.length > 0 || cloudLoading;
     $('fab').hidden = all.length === 0;
+    $('backup').hidden = all.length === 0 || !!q;
     document.querySelector('.search').hidden = all.length === 0;
     const plural = (n, one, few, many) => n % 10 === 1 && n % 100 !== 11 ? one : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? few : many;
     const gN = [...groups.keys()].filter(k => k !== 'Без исполнителя').length;
@@ -753,7 +765,8 @@ figure.x figcaption::after{content:"баррэ"}
       else if (it.title) { const p = parseTitle(it.title); a = p.a; t = p.t || t; }
       const text = String(it.text).replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '').replace(/\s+$/, '');
       try {
-        await saveSong(id, { a, t, s: it.src || (old && old.s), b: parseSong(text).capo, sf: null, sc: null, d: old ? old.d : Date.now() }, text);
+        const fv = it.fv && (it.fv.m === 'free' || it.fv.m === 'capo') && Number.isInteger(it.fv.t) ? { m: it.fv.m, t: mod(it.fv.t) } : undefined;
+        await saveSong(id, { a, t, s: it.src || (old && old.s), b: parseSong(text).capo, sf: null, sc: null, d: old ? old.d : Date.now(), fv }, text);
         okN++;
       } catch (e) {}
     }
@@ -776,6 +789,50 @@ figure.x figcaption::after{content:"баррэ"}
     else { $('b-msg').textContent = txt ? 'В буфере не песни. Скопируй их в песеннике ещё раз.' : 'Нажми на поле и вставь.'; $('bundle').focus(); }
   }
   $('empty-imp').addEventListener('click', pasteFromClipboard);
+  $('b-file').addEventListener('click', () => { haptic(); $('b-pick').click(); });
+  $('b-pick').addEventListener('change', async e => {
+    const f = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!f) return;
+    if (f.size > 5e6) { $('b-msg').textContent = 'Файл слишком большой.'; return; }
+    try { $('bundle').value = await f.text(); } catch (err) { $('b-msg').textContent = 'Не получилось прочитать файл.'; return; }
+    runImport();
+  });
+  // резервная копия: файл в формате, который понимает «Добавить песни»
+  $('bk-save').addEventListener('click', async () => {
+    haptic();
+    const msg = $('bk-msg'), btn = $('bk-save');
+    btn.disabled = true;
+    msg.textContent = 'Собираю песни…';
+    try {
+      const list = [...songs.values()].sort((a, b) => sortKey(a).localeCompare(sortKey(b), 'ru'));
+      const out = [];
+      for (const s of list) {
+        const text = await loadText(s.id);
+        if (text) out.push({ id: s.id, artist: s.a || '', title: s.t || 'Без названия', src: https(s.s), text, ...(favOf(s) ? { fv: favOf(s) } : {}) });
+      }
+      const data = 'SONGBOOK1\n' + JSON.stringify(out);
+      const dt = new Date(), name = `pesni-${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}.txt`;
+      let file = null;
+      try { file = new File([data], name, { type: 'text/plain' }); } catch (e) {}
+      if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+        try { await navigator.share({ files: [file], title: 'Песни под гитару' }); msg.textContent = `В копии ${out.length} песен.`; return; }
+        catch (e) { if (e && e.name === 'AbortError') { msg.textContent = ''; return; } }
+      }
+      if (!tg || !tg.initData) {
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([data], { type: 'text/plain' }));
+        a.download = name; document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+        msg.textContent = `Файл ${name} скачан: ${out.length} песен.`;
+        return;
+      }
+      await navigator.clipboard.writeText(data);
+      msg.textContent = `Скопировано ${out.length} песен. Вставь в «Заметки» на телефоне: это и есть копия. Вернуть: «+» → «Вставить из буфера».`;
+    } catch (e) {
+      msg.textContent = 'Не получилось сохранить копию. Попробуй ещё раз.';
+    } finally { btn.disabled = false; }
+  });
   $('b-paste').addEventListener('click', pasteFromClipboard);
   $('b-new').addEventListener('click', () => openEditor(null));
 
@@ -859,7 +916,7 @@ figure.x figcaption::after{content:"баррэ"}
     } catch (e) {}
   }
   // Telegram запоминает страницу: если на сайте версия новее, перезагружаемся в неё
-  const APP_V = '5';
+  const APP_V = '6';
   fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.text() : '').then(v => {
     v = String(v || '').trim();
     if (!/^[0-9a-z.-]{1,20}$/i.test(v) || v === APP_V || importing) return;
