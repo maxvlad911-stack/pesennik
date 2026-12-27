@@ -110,6 +110,7 @@ figure.x figcaption::after{content:"баррэ";display:block;font:500 10px Ones
 <section id="v-list" class="scr">
   <h1>Под гитару</h1>
   <p class="sub" id="count">Загружаю песни…</p>
+  <p class="sub" id="sync" hidden></p>
   <div class="search"><input id="q" type="search" placeholder="Найти песню" aria-label="Найти песню" autocomplete="off"></div>
   <div id="list"></div>
   <div class="empty" id="empty" hidden>
@@ -193,69 +194,176 @@ figure.x figcaption::after{content:"баррэ";display:block;font:500 10px Ones
   let toastT = 0;
   const toast = t => { const el = $('toast'); el.textContent = t; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { el.hidden = true; }, 2600); };
 
-  /* ===== Хранилище: облако Telegram или браузер ===== */
+  /* ===== Хранилище: сразу в телефоне, в облако Telegram — в фоне ===== */
   const CS = tg && tg.initData && tg.CloudStorage && tg.isVersionAtLeast && tg.isVersionAtLeast('6.9') ? tg.CloudStorage : null;
   const P = 'pz:';
-  const store = CS ? {
+  const local = {
+    keys: () => Object.keys(localStorage).filter(k => k.startsWith(P)).map(k => k.slice(P.length)),
+    get: k => localStorage.getItem(P + k),
+    set: (k, v) => { try { localStorage.setItem(P + k, v); return true; } catch (e) { return false; } },
+    del: k => localStorage.removeItem(P + k)
+  };
+  const cloud = CS ? {
     keys: () => new Promise((ok, no) => CS.getKeys((e, k) => e ? no(e) : ok(k || []))),
     get: keys => new Promise((ok, no) => CS.getItems(keys, (e, v) => e ? no(e) : ok(v || {}))),
     set: (k, v) => new Promise((ok, no) => CS.setItem(k, v, e => e ? no(e) : ok())),
     del: keys => new Promise((ok, no) => CS.removeItems(keys, e => e ? no(e) : ok()))
-  } : {
-    keys: async () => Object.keys(localStorage).filter(k => k.startsWith(P)).map(k => k.slice(P.length)),
-    get: async keys => Object.fromEntries(keys.map(k => [k, localStorage.getItem(P + k) || ''])),
-    set: async (k, v) => { localStorage.setItem(P + k, v); },
-    del: async keys => { keys.forEach(k => localStorage.removeItem(P + k)); }
-  };
+  } : null;
   const lsGet = (k, d) => { try { const v = localStorage.getItem('pzp:' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
   const lsSet = (k, v) => { try { localStorage.setItem('pzp:' + k, JSON.stringify(v)); } catch (e) {} };
   const CHUNK = 4000;
   const safeId = s => String(s || '').replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 100);
-  let songs = new Map();
+  const range = n => Array.from({ length: Math.max(0, n || 0) }, (_, i) => i);
+  const tkeys = (id, n, from = 0) => range(n - from).map(i => `t_${id}_${from + i}`);
+  let songs = new Map(), cloudLoading = false;
   const texts = new Map();
-  async function loadAll() {
-    const ks = (await store.keys()).filter(k => k.startsWith('m_'));
+  const parseMeta = (id, raw) => { try { const m = JSON.parse(raw); return m && typeof m === 'object' ? { ...m, id } : null; } catch (e) { return null; } };
+  const metaStr = m => { const c = { ...m }; delete c.id; return JSON.stringify(c); };
+
+  // dirty: что ещё не ушло в облако. {id: {v: метка, o: старое число кусков, m: только мета}}
+  const dirtyGet = () => lsGet('dirty', {});
+  function markDirty(id, metaOnly, oldN) {
+    const d = dirtyGet(), prev = d[id];
+    d[id] = { v: Date.now() + Math.random(), o: Math.max(oldN || 0, prev ? prev.o || 0 : 0), m: !!metaOnly && (!prev || !!prev.m) };
+    lsSet('dirty', d);
+  }
+
+  function loadAll() {
     const out = new Map();
-    for (let i = 0; i < ks.length; i += 50) {
-      const v = await store.get(ks.slice(i, i + 50));
+    for (const k of local.keys()) if (k.startsWith('m_')) { const m = parseMeta(k.slice(2), local.get(k)); if (m) out.set(m.id, m); }
+    songs = out;
+  }
+  // подтянуть из облака то, что сохранено с другого устройства или до этой версии
+  async function loadCloud() {
+    if (!cloud) return;
+    const ks = await cloud.keys();
+    const metaKeys = ks.filter(k => k.startsWith('m_'));
+    const seen = new Set();
+    for (let i = 0; i < metaKeys.length; i += 50) {
+      const v = await cloud.get(metaKeys.slice(i, i + 50));
+      const dirty = dirtyGet(), gone = lsGet('gone', {});
       for (const [k, raw] of Object.entries(v)) {
-        try { const m = JSON.parse(raw); if (m && typeof m === 'object') out.set(k.slice(2), { ...m, id: k.slice(2) }); } catch (e) {}
+        const id = k.slice(2);
+        if (!raw || gone[id]) continue;
+        seen.add(id);
+        if (dirty[id]) continue;
+        const cm = parseMeta(id, raw);
+        if (!cm) continue;
+        const lm = songs.get(id);
+        if (lm && metaStr(lm) === metaStr(cm)) continue;
+        if (!lm || lm.u !== cm.u || lm.n !== cm.n) { for (const tk of tkeys(id, Math.max(lm ? lm.n : 0, cm.n))) local.del(tk); texts.delete(id); }
+        local.set(k, raw);
+        songs.set(id, cm);
       }
     }
-    songs = out;
+    // песни, которые уже были в облаке, а теперь их там нет: удалены на другом устройстве
+    const dirty = dirtyGet();
+    for (const id of [...songs.keys()]) if (!seen.has(id) && !dirty[id] && lsGet('synced', false)) {
+      const m = songs.get(id);
+      local.del('m_' + id); for (const tk of tkeys(id, m.n)) local.del(tk);
+      songs.delete(id); texts.delete(id);
+    }
   }
   async function loadText(id) {
     if (texts.has(id)) return texts.get(id);
     const m = songs.get(id);
     if (!m) return '';
-    const keys = Array.from({ length: m.n || 0 }, (_, i) => `t_${id}_${i}`);
-    const v = keys.length ? await store.get(keys) : {};
-    const t = keys.map(k => v[k] || '').join('');
+    const keys = tkeys(id, m.n);
+    let parts = keys.map(k => local.get(k));
+    if (cloud && parts.some(x => x == null)) {
+      const v = await cloud.get(keys);
+      parts = keys.map(k => v[k] || '');
+      keys.forEach((k, i) => local.set(k, parts[i]));
+    }
+    const t = parts.map(x => x || '').join('');
     texts.set(id, t);
     return t;
   }
   async function saveSong(id, meta, text) {
+    setTimeout(sync, 0);
     const old = songs.get(id);
     const parts = [];
     for (let i = 0; i < text.length; i += CHUNK) parts.push(text.slice(i, i + CHUNK));
-    for (let i = 0; i < parts.length; i++) await store.set(`t_${id}_${i}`, parts[i]);
-    const m = { a: meta.a || '', t: meta.t || 'Без названия', s: https(meta.s), n: parts.length, b: meta.b || 0, sf: meta.sf ?? null, sc: meta.sc ?? null, d: meta.d || Date.now() };
-    await store.set('m_' + id, JSON.stringify(m));
-    if (old && old.n > parts.length) await store.del(Array.from({ length: old.n - parts.length }, (_, i) => `t_${id}_${parts.length + i}`));
+    const m = { a: meta.a || '', t: meta.t || 'Без названия', s: https(meta.s), n: parts.length, b: meta.b || 0, sf: meta.sf ?? null, sc: meta.sc ?? null, d: meta.d || Date.now(), u: Date.now() };
+    let ok = true;
+    parts.forEach((x, i) => { ok = local.set(`t_${id}_${i}`, x) && ok; });
+    if (old && old.n > parts.length) for (const tk of tkeys(id, old.n, parts.length)) local.del(tk);
+    ok = local.set('m_' + id, JSON.stringify(m)) && ok;
     songs.set(id, { ...m, id });
     texts.set(id, text);
+    markDirty(id, false, old ? old.n : 0);
+    if (!ok && !cloud) throw new Error('local storage full');
   }
   async function saveMeta(id) {
-    const m = { ...songs.get(id) };
-    delete m.id;
-    await store.set('m_' + id, JSON.stringify(m));
+    const m = songs.get(id);
+    if (!m) return;
+    local.set('m_' + id, metaStr(m));
+    markDirty(id, true, 0);
+    sync();
   }
   async function removeSong(id) {
     const m = songs.get(id);
     if (!m) return;
-    await store.del(['m_' + id, ...Array.from({ length: m.n || 0 }, (_, i) => `t_${id}_${i}`)]);
+    local.del('m_' + id); for (const tk of tkeys(id, m.n)) local.del(tk);
+    const d = dirtyGet(), prev = d[id]; delete d[id]; lsSet('dirty', d);
+    const g = lsGet('gone', {}); g[id] = Math.max(m.n || 0, prev ? prev.o || 0 : 0); lsSet('gone', g);
     songs.delete(id);
     texts.delete(id);
+    sync();
+  }
+
+  // фоновая отправка в облако: по 4 песни одновременно, куски песни — параллельно
+  let syncing = false, syncAgain = false, syncFails = 0;
+  const syncMsg = t => { const el = $('sync'); if (el) { el.textContent = t; el.hidden = !t; } };
+  async function uploadSong(id, job) {
+    const m = songs.get(id);
+    if (!m) return;
+    if (!job.m) {
+      const keys = tkeys(id, m.n), t = texts.get(id);
+      await Promise.all(keys.map((k, i) => { const v = t != null ? t.slice(i * CHUNK, (i + 1) * CHUNK) : local.get(k); if (v == null) throw new Error('no text'); return cloud.set(k, v); }));
+      if ((job.o || 0) > m.n) await cloud.del(tkeys(id, job.o, m.n));
+    }
+    await cloud.set('m_' + id, metaStr(m));
+  }
+  async function sync() {
+    if (!cloud) return;
+    if (syncing) { syncAgain = true; return; }
+    syncing = true;
+    try {
+      const g = lsGet('gone', {});
+      const gids = Object.keys(g);
+      if (gids.length) {
+        try {
+          await cloud.del(gids.flatMap(id => ['m_' + id, ...tkeys(id, g[id])]).slice(0, 1000));
+          const g2 = lsGet('gone', {}); gids.forEach(id => delete g2[id]); lsSet('gone', g2);
+        } catch (e) {}
+      }
+      const dirty = dirtyGet();
+      const queue = Object.keys(dirty).filter(id => songs.has(id));
+      const total = queue.length;
+      let done = 0, failed = 0;
+      if (total > 3) syncMsg(`Сохраняю в облако Telegram: 0 из ${total}`);
+      const worker = async () => {
+        while (queue.length) {
+          const id = queue.shift(), job = dirty[id];
+          let ok = false;
+          for (let t = 0; t < 2 && !ok; t++) {
+            try { await uploadSong(id, job); ok = true; }
+            catch (e) { if (t === 0) await new Promise(r => setTimeout(r, 1500)); }
+          }
+          if (ok) { const d = dirtyGet(); if (d[id] && d[id].v === job.v) { delete d[id]; lsSet('dirty', d); } }
+          else failed++;
+          done++;
+          if (total > 3) syncMsg(`Сохраняю в облако Telegram: ${done} из ${total}`);
+        }
+      };
+      await Promise.all(range(Math.min(4, total)).map(worker));
+      if (!failed) { lsSet('synced', true); syncFails = 0; syncMsg(''); if (total > 3) toast('Все песни сохранены в облако Telegram'); }
+      else { syncFails++; syncMsg(`В облако сохранилось ${total - failed} из ${total}. Остальные дошлю сам.`); if (syncFails < 4) setTimeout(sync, 15000 * syncFails); }
+    } finally {
+      syncing = false;
+      if (syncAgain) { syncAgain = false; setTimeout(sync, 300); }
+    }
   }
 
   /* ===== Аккорды и транспонирование ===== */
@@ -471,12 +579,12 @@ figure.x figcaption::after{content:"баррэ";display:block;font:500 10px Ones
     if (q) html = list.map(s => row(s, true)).join('');
     else for (const [a, arr] of groups) html += `<div class="band"><h3>${esc(a)}<small>${arr.length}</small></h3>${arr.map(s => row(s, false)).join('')}</div>`;
     $('list').innerHTML = html || (all.length ? '<p class="mute">Ничего не нашлось</p>' : '');
-    $('empty').hidden = all.length > 0;
+    $('empty').hidden = all.length > 0 || cloudLoading;
     $('fab').hidden = all.length === 0;
     document.querySelector('.search').hidden = all.length === 0;
     const plural = (n, one, few, many) => n % 10 === 1 && n % 100 !== 11 ? one : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? few : many;
     const gN = [...groups.keys()].filter(k => k !== 'Без исполнителя').length;
-    $('count').textContent = all.length ? `${all.length} ${plural(all.length, 'песня', 'песни', 'песен')}${gN ? ` · ${gN} ${plural(gN, 'группа', 'группы', 'групп')}` : ''}` : 'Твой песенник';
+    $('count').textContent = !all.length && cloudLoading ? 'Загружаю песни…' : all.length ? `${all.length} ${plural(all.length, 'песня', 'песни', 'песен')}${gN ? ` · ${gN} ${plural(gN, 'группа', 'группы', 'групп')}` : ''}` : 'Твой песенник';
   }
   $('list').addEventListener('click', e => { const b = e.target.closest('button[data-id]'); if (b) { haptic(); openSong(b.dataset.id); } });
 
@@ -587,16 +695,13 @@ figure.x figcaption::after{content:"баррэ";display:block;font:500 10px Ones
       try {
         await saveSong(id, { a, t, s: it.src || (old && old.s), b: parseSong(text).capo, sf: null, sc: null, d: old ? old.d : Date.now() }, text);
         okN++;
-      } catch (e) {
-        msg.textContent = 'Облако Telegram не приняло песню, пробую ещё раз…';
-        await new Promise(r => setTimeout(r, 1500));
-        try { await saveSong(id, { a, t, s: it.src, b: parseSong(text).capo, d: Date.now() }, text); okN++; } catch (e2) {}
-      }
+      } catch (e) {}
     }
     importing = false;
     $('b-go').disabled = false;
     msg.textContent = `Готово: ${okN} из ${items.length}.`;
     if (okN === items.length) { $('bundle').value = ''; toast(`Добавлено песен: ${okN}`); show('list'); renderList(); }
+    sync();
   }
   $('b-go').addEventListener('click', runImport);
   $('bundle').addEventListener('paste', () => setTimeout(() => { if (parseBundle($('bundle').value)) runImport(); }, 0));
@@ -694,10 +799,16 @@ figure.x figcaption::after{content:"баррэ";display:block;font:500 10px Ones
     } catch (e) {}
   }
   (async () => {
-    try { await loadAll(); }
-    catch (e) { $('count').textContent = 'Не получилось загрузить песни из облака Telegram. Закрой и открой приложение ещё раз.'; return; }
+    loadAll();
+    cloudLoading = !!cloud;
     renderList();
-    if (!CS) toast('Песни сохраняются в этом браузере. В Telegram они будут в облаке.');
+    if (!cloud) { toast('Песни сохраняются в этом браузере. В Telegram они будут в облаке.'); return; }
+    let err = false;
+    try { await loadCloud(); } catch (e) { err = true; }
+    cloudLoading = false;
+    if (view === 'list') renderList();
+    if (err && !songs.size) $('count').textContent = 'Не получилось загрузить песни из облака Telegram. Закрой и открой приложение ещё раз.';
+    sync();
   })();
 }
 </script>
